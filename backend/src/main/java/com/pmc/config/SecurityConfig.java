@@ -30,14 +30,20 @@ public class SecurityConfig {
 
         http
             .csrf(AbstractHttpConfigurer::disable)
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(
-                    org.springframework.http.HttpMethod.POST,
-                    "/api/v1/class-reports"
-                ).hasRole("TEACHER")
-                .anyRequest().authenticated()
-            )
-            .httpBasic(Customizer.withDefaults())
+
+.authorizeHttpRequests(auth -> auth
+    .requestMatchers(
+        org.springframework.http.HttpMethod.POST,
+        "/api/v1/auth/register"
+    ).permitAll()
+    .requestMatchers(
+        org.springframework.http.HttpMethod.POST,
+        "/api/v1/class-reports"
+    ).hasRole("TEACHER")
+    .anyRequest().authenticated()
+)
+
+          .httpBasic(Customizer.withDefaults())
             .formLogin(AbstractHttpConfigurer::disable)
             .exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint((request, response, exception) -> {
