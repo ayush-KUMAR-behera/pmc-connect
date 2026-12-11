@@ -31,17 +31,27 @@ public class SecurityConfig {
         http
             .csrf(AbstractHttpConfigurer::disable)
 
+
 .authorizeHttpRequests(auth -> auth
+    // Anyone can register
     .requestMatchers(
         org.springframework.http.HttpMethod.POST,
         "/api/v1/auth/register"
     ).permitAll()
+
+    // Only admins can approve or reject teachers
+    .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+
+    // Only teachers can create class reports
     .requestMatchers(
         org.springframework.http.HttpMethod.POST,
         "/api/v1/class-reports"
     ).hasRole("TEACHER")
+
+    // All other endpoints require authentication
     .anyRequest().authenticated()
 )
+
 
           .httpBasic(Customizer.withDefaults())
             .formLogin(AbstractHttpConfigurer::disable)
