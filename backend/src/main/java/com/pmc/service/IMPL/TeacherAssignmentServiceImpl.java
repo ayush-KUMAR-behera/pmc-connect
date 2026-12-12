@@ -1,0 +1,71 @@
+package com.pmc.service.IMPL;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.pmc.dto.TeacherAssignmentRequestDTO;
+import com.pmc.entity.Center;
+import com.pmc.entity.Role;
+import com.pmc.entity.TeacherAssignment;
+import com.pmc.entity.User;
+import com.pmc.entity.UserStatus;
+import com.pmc.exception.ResourceNotFoundException;
+import com.pmc.repository.CenterRepository;
+import com.pmc.repository.TeacherAssignmentRepository;
+import com.pmc.repository.UserRepository;
+import com.pmc.service.TeacherAssignmentService;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class TeacherAssignmentServiceImpl implements TeacherAssignmentService {
+
+    private final UserRepository userRepository;
+    private final CenterRepository centerRepository;
+    private final TeacherAssignmentRepository teacherAssignmentRepository;
+
+    @Override
+    public String assignTeacherToCenter(TeacherAssignmentRequestDTO request) {
+
+        User teacher = userRepository.findById(request.getTeacherId())
+                .orElseThrow(() -> new ResourceNotFoundException("Teacher not found"));
+
+        if (teacher.getRole() != Role.TEACHER) {
+            throw new IllegalArgumentException(
+                    "Only teacher accounts can be assigned to centres");
+        }
+
+        if (teacher.getStatus() != UserStatus.APPROVED) {
+            throw new IllegalArgumentException(
+                    "Only approved teachers can be assigned to centres");
+        }
+
+        Center center = centerRepository.findById(request.getCenterId())
+                .orElseThrow(() -> new ResourceNotFoundException("Centre not found"));
+
+        if (!center.isActive()) {
+            throw new IllegalArgumentException(
+                    "Cannot assign teachers to an inactive centre");
+        }
+
+        boolean alreadyAssigned =
+                teacherAssignmentRepository.existsByTeacherIdAndCenterIdAndActiveTrue(
+                        teacher.getId(), center.getId());
+
+        if (alreadyAssigned) {
+            throw new IllegalArgumentException(
+                    "Teacher is already assigned to this centre");
+        }
+
+        TeacherAssignment assignment = new TeacherAssignment();
+        assignment.setTeacher(teacher);
+        assignment.setCenter(center);
+        assignment.setActive(true);
+
+        teacherAssignmentRepository.save(assignment);
+
+        return "Teacher assigned to centre successfully";
+    }
+}
