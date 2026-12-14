@@ -16,7 +16,8 @@ import com.pmc.repository.UserRepository;
 import com.pmc.service.TeacherAssignmentService;
 
 import lombok.RequiredArgsConstructor;
-
+import java.util.List;
+import com.pmc.dto.TeacherAssignmentResponseDTO;
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -67,5 +68,26 @@ public class TeacherAssignmentServiceImpl implements TeacherAssignmentService {
         teacherAssignmentRepository.save(assignment);
 
         return "Teacher assigned to centre successfully";
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public List<TeacherAssignmentResponseDTO> getAllAssignments() {
+
+        return teacherAssignmentRepository
+                .findAllWithTeacherAndCenter()
+                .stream()
+                .map(assignment -> new TeacherAssignmentResponseDTO(
+                        assignment.getId(),
+                        assignment.getTeacher().getId(),
+                        assignment.getTeacher().getFullName(),
+                        assignment.getTeacher().getEmail(),
+                        assignment.getCenter().getId(),
+                        assignment.getCenter().getName(),
+                        assignment.getCenter().getLocation(),
+                        assignment.getAssignedAt(),
+                        assignment.isActive()
+                ))
+                .toList();
     }
 }
