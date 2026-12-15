@@ -47,7 +47,11 @@ public class SecurityConfig {
         org.springframework.http.HttpMethod.POST,
         "/api/v1/class-reports"
     ).hasRole("TEACHER")
-
+ // Only admins can view/search class reports
+    .requestMatchers(
+        org.springframework.http.HttpMethod.GET,
+        "/api/v1/class-reports"
+    ).hasRole("ADMIN")
     // All other endpoints require authentication
     .anyRequest().authenticated()
 )

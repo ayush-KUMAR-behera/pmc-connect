@@ -20,7 +20,8 @@ import com.pmc.repository.UserRepository;
 import com.pmc.service.ClassReportService;
 
 import lombok.RequiredArgsConstructor;
-
+import java.time.LocalDate;
+import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class ClassReportServiceImpl implements ClassReportService {
@@ -97,6 +98,31 @@ public class ClassReportServiceImpl implements ClassReportService {
         return toResponseDTO(savedReport);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<ClassReportResponseDTO> searchReports(
+            Long centerId,
+            LocalDate startDate,
+            LocalDate endDate) {
+
+        if (startDate != null && endDate != null
+                && startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException(
+                    "Start date must be on or before end date");
+        }
+
+        if (centerId != null && centerId <= 0) {
+            throw new IllegalArgumentException(
+                    "Centre ID must be a positive number");
+        }
+
+        return classReportRepository
+                .searchReports(centerId, startDate, endDate)
+                .stream()
+                .map(this::toResponseDTO)
+                .toList();
+    }
+    
     // Converts the internal entity to the API response DTO.
     private ClassReportResponseDTO toResponseDTO(ClassReport report) {
 
