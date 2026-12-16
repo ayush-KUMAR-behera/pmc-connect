@@ -4,12 +4,15 @@ package com.pmc.repository;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-
-import com.pmc.entity.ClassReport;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
-	public interface ClassReportRepository
+
+import com.pmc.entity.ClassReport;
+
+public interface ClassReportRepository
         extends JpaRepository<ClassReport, Long> {
 
     List<ClassReport> findByTeacherId(Long teacherId);
@@ -23,19 +26,26 @@ import org.springframework.data.jpa.repository.Query;
 
     List<ClassReport> findByCenterIdAndReportDateBetween(
             Long centerId, LocalDate startDate, LocalDate endDate);
-   
-    
-    @Query("""
+
+    @Query(
+        value = """
             SELECT r FROM ClassReport r
             JOIN FETCH r.teacher
             JOIN FETCH r.center
             WHERE (:centerId IS NULL OR r.center.id = :centerId)
               AND (:startDate IS NULL OR r.reportDate >= :startDate)
               AND (:endDate IS NULL OR r.reportDate <= :endDate)
-            ORDER BY r.reportDate DESC, r.id DESC
-            """)
-        List<ClassReport> searchReports(
-                @Param("centerId") Long centerId,
-                @Param("startDate") LocalDate startDate,
-                @Param("endDate") LocalDate endDate);
+            """,
+        countQuery = """
+            SELECT COUNT(r) FROM ClassReport r
+            WHERE (:centerId IS NULL OR r.center.id = :centerId)
+              AND (:startDate IS NULL OR r.reportDate >= :startDate)
+              AND (:endDate IS NULL OR r.reportDate <= :endDate)
+            """
+    )
+    Page<ClassReport> searchReports(
+            @Param("centerId") Long centerId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            Pageable pageable);
 }

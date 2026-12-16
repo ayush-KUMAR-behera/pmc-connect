@@ -1,12 +1,21 @@
 
 package com.pmc.controller;
 
+import java.time.LocalDate;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.pmc.dto.ClassReportRequestDTO;
@@ -17,12 +26,7 @@ import com.pmc.service.ClassReportService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import java.time.LocalDate;
-import java.util.List;
 
-import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 @RestController
 @RequestMapping("/api/v1/class-reports")
 @RequiredArgsConstructor
@@ -38,31 +42,73 @@ public class ClassReportController {
 
         User authenticatedUser = userRepository
                 .findByEmailIgnoreCase(authentication.getName())
-                .orElseThrow(() -> new org.springframework.security.core.userdetails.UsernameNotFoundException(
-                        "Authenticated user not found"));
+                .orElseThrow(() ->
+                        new org.springframework.security.core.userdetails
+                                .UsernameNotFoundException(
+                                        "Authenticated user not found"));
 
         Long authenticatedTeacherId = authenticatedUser.getId();
 
         ClassReportResponseDTO createdReport =
-                classReportService.createReport(request, authenticatedTeacherId);
+                classReportService.createReport(
+                        request, authenticatedTeacherId);
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(createdReport);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(createdReport);
     }
-    
-    
+
     @GetMapping
-    public ResponseEntity<List<ClassReportResponseDTO>> searchReports(
+    public ResponseEntity<Page<ClassReportResponseDTO>> searchReports(
             @RequestParam(required = false) Long centerId,
+
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate startDate,
+
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate endDate) {
+            LocalDate endDate,
 
-        List<ClassReportResponseDTO> reports =
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "reportDate") String sortBy,
+            @RequestParam(defaultValue = "desc") String direction) {
+
+        if (page < 0) {
+            throw new IllegalArgumentException(
+                    "Page number cannot be negative");
+        }
+
+        if (size < 1 || size > 100) {
+            throw new IllegalArgumentException(
+                    "Page size must be between 1 and 100");
+        }
+
+        if (!sortBy.matches(
+                "reportDate|id|className|subject|createdAt")) {
+            throw new IllegalArgumentException(
+                    "Invalid sort field");
+        }
+
+        Sort.Direction sortDirection;
+
+        try {
+            sortDirection =
+                    Sort.Direction.fromString(direction);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "Direction must be 'asc' or 'desc'");
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(sortDirection, sortBy).and(
+                        Sort.by(sortDirection, "id")));
+
+        Page<ClassReportResponseDTO> reports =
                 classReportService.searchReports(
-                        centerId, startDate, endDate);
+                        centerId, startDate, endDate, pageable);
 
         return ResponseEntity.ok(reports);
     }

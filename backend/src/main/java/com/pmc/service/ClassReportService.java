@@ -1,22 +1,23 @@
 
 package com.pmc.service;
 
+import java.time.LocalDate;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import com.pmc.dto.ClassReportRequestDTO;
 import com.pmc.dto.ClassReportResponseDTO;
-import java.time.LocalDate;
-import java.util.List;
+
 public interface ClassReportService {
 
     ClassReportResponseDTO createReport(
             ClassReportRequestDTO request,
             Long authenticatedTeacherId);
-    
-    List<ClassReportResponseDTO> searchReports(
+
+    Page<ClassReportResponseDTO> searchReports(
             Long centerId,
             LocalDate startDate,
-            LocalDate endDate);
-    
+            LocalDate endDate,
+            Pageable pageable);
 }
-
-
-

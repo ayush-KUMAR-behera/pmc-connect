@@ -1,6 +1,10 @@
 
 package com.pmc.service.IMPL;
 
+import java.time.LocalDate;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,8 +24,7 @@ import com.pmc.repository.UserRepository;
 import com.pmc.service.ClassReportService;
 
 import lombok.RequiredArgsConstructor;
-import java.time.LocalDate;
-import java.util.List;
+
 @Service
 @RequiredArgsConstructor
 public class ClassReportServiceImpl implements ClassReportService {
@@ -37,27 +40,23 @@ public class ClassReportServiceImpl implements ClassReportService {
             ClassReportRequestDTO request,
             Long authenticatedTeacherId) {
 
-        // 1. Validate that the centre exists and is active.
         Center center = centerRepository.findById(request.getCenterId())
                 .filter(Center::isActive)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Active centre not found with ID: "
                                 + request.getCenterId()));
 
-        // 2. Load the teacher.
         User teacher = userRepository.findById(authenticatedTeacherId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Teacher not found with ID: "
                                 + authenticatedTeacherId));
 
-        // 3. Only approved teachers may submit reports.
         if (teacher.getRole() != Role.TEACHER
                 || teacher.getStatus() != UserStatus.APPROVED) {
             throw new AccessDeniedException(
                     "Only approved teachers can create class reports");
         }
 
-        // 4. Verify the teacher has an active assignment to this centre.
         boolean assigned = teacherAssignmentRepository
                 .existsByTeacherIdAndCenterIdAndActiveTrue(
                         authenticatedTeacherId,
@@ -68,7 +67,6 @@ public class ClassReportServiceImpl implements ClassReportService {
                     "You are not assigned to this centre");
         }
 
-        // 5. Validate business rules involving multiple fields.
         if (request.getPresentStudents() > request.getTotalStudents()) {
             throw new IllegalArgumentException(
                     "Present students cannot exceed total students");
@@ -79,7 +77,6 @@ public class ClassReportServiceImpl implements ClassReportService {
                     "End time must be after start time");
         }
 
-        // 6. Map request data to the entity.
         ClassReport report = new ClassReport();
         report.setTeacher(teacher);
         report.setCenter(center);
@@ -92,7 +89,6 @@ public class ClassReportServiceImpl implements ClassReportService {
         report.setPresentStudents(request.getPresentStudents());
         report.setTopicsCovered(request.getTopicsCovered().trim());
 
-        // 7. Save and map to a safe API response.
         ClassReport savedReport = classReportRepository.save(report);
 
         return toResponseDTO(savedReport);
@@ -100,10 +96,11 @@ public class ClassReportServiceImpl implements ClassReportService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ClassReportResponseDTO> searchReports(
+    public Page<ClassReportResponseDTO> searchReports(
             Long centerId,
             LocalDate startDate,
-            LocalDate endDate) {
+            LocalDate endDate,
+            Pageable pageable) {
 
         if (startDate != null && endDate != null
                 && startDate.isAfter(endDate)) {
@@ -117,13 +114,11 @@ public class ClassReportServiceImpl implements ClassReportService {
         }
 
         return classReportRepository
-                .searchReports(centerId, startDate, endDate)
-                .stream()
-                .map(this::toResponseDTO)
-                .toList();
+                .searchReports(
+                        centerId, startDate, endDate, pageable)
+                .map(this::toResponseDTO);
     }
-    
-    // Converts the internal entity to the API response DTO.
+
     private ClassReportResponseDTO toResponseDTO(ClassReport report) {
 
         int totalStudents = report.getTotalStudents();
