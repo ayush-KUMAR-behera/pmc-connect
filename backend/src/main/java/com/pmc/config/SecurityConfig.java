@@ -6,6 +6,7 @@ import java.util.Map;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
@@ -44,12 +45,16 @@ public class SecurityConfig {
 
     // Only teachers can create class reports
     .requestMatchers(
-        org.springframework.http.HttpMethod.POST,
+        HttpMethod.POST,
         "/api/v1/class-reports"
+    ).hasRole("TEACHER")
+    .requestMatchers(
+            HttpMethod.GET,
+            "/api/v1/class-reports/my-reports"
     ).hasRole("TEACHER")
  // Only admins can view/search class reports
     .requestMatchers(
-        org.springframework.http.HttpMethod.GET,
+        HttpMethod.GET,
         "/api/v1/class-reports"
     ).hasRole("ADMIN")
     // All other endpoints require authentication

@@ -102,6 +102,52 @@ public class ClassReportServiceImpl implements ClassReportService {
             LocalDate endDate,
             Pageable pageable) {
 
+        validateSearchFilters(centerId, startDate, endDate);
+
+        return classReportRepository
+                .searchReports(
+                        centerId, startDate, endDate, pageable)
+                .map(this::toResponseDTO);
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ClassReportResponseDTO> searchTeacherReports(
+            Long authenticatedTeacherId,
+            Long centerId,
+            LocalDate startDate,
+            LocalDate endDate,
+            Pageable pageable) {
+
+        User teacher = userRepository
+                .findById(authenticatedTeacherId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Teacher not found"));
+
+        if (teacher.getRole() != Role.TEACHER
+                || teacher.getStatus() != UserStatus.APPROVED) {
+
+            throw new AccessDeniedException(
+                    "Only approved teachers can access their class reports");
+        }
+
+        validateSearchFilters(centerId, startDate, endDate);
+
+        return classReportRepository
+                .searchTeacherReports(
+                        authenticatedTeacherId,
+                        centerId,
+                        startDate,
+                        endDate,
+                        pageable)
+                .map(this::toResponseDTO);
+    }
+
+    private void validateSearchFilters(
+            Long centerId,
+            LocalDate startDate,
+            LocalDate endDate) {
+
         if (startDate != null && endDate != null
                 && startDate.isAfter(endDate)) {
             throw new IllegalArgumentException(
@@ -112,13 +158,8 @@ public class ClassReportServiceImpl implements ClassReportService {
             throw new IllegalArgumentException(
                     "Centre ID must be a positive number");
         }
-
-        return classReportRepository
-                .searchReports(
-                        centerId, startDate, endDate, pageable)
-                .map(this::toResponseDTO);
     }
-
+    
     private ClassReportResponseDTO toResponseDTO(ClassReport report) {
 
         int totalStudents = report.getTotalStudents();

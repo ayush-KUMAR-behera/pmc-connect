@@ -20,4 +20,11 @@ public interface ClassReportService {
             LocalDate startDate,
             LocalDate endDate,
             Pageable pageable);
+    
+    Page<ClassReportResponseDTO> searchTeacherReports(
+            Long authenticatedTeacherId,
+            Long centerId,
+            LocalDate startDate,
+            LocalDate endDate,
+            Pageable pageable);
 }

@@ -1,4 +1,3 @@
-
 package com.pmc.controller;
 
 import java.time.LocalDate;
@@ -11,6 +10,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.pmc.dto.ClassReportRequestDTO;
 import com.pmc.dto.ClassReportResponseDTO;
-import com.pmc.entity.User;
 import com.pmc.repository.UserRepository;
 import com.pmc.service.ClassReportService;
 
@@ -35,19 +34,14 @@ public class ClassReportController {
     private final ClassReportService classReportService;
     private final UserRepository userRepository;
 
+    // Create class report - TEACHER
     @PostMapping
     public ResponseEntity<ClassReportResponseDTO> createReport(
             @Valid @RequestBody ClassReportRequestDTO request,
             Authentication authentication) {
 
-        User authenticatedUser = userRepository
-                .findByEmailIgnoreCase(authentication.getName())
-                .orElseThrow(() ->
-                        new org.springframework.security.core.userdetails
-                                .UsernameNotFoundException(
-                                        "Authenticated user not found"));
-
-        Long authenticatedTeacherId = authenticatedUser.getId();
+        Long authenticatedTeacherId =
+                getAuthenticatedUserId(authentication);
 
         ClassReportResponseDTO createdReport =
                 classReportService.createReport(
@@ -57,6 +51,7 @@ public class ClassReportController {
                 .body(createdReport);
     }
 
+    // Search all class reports - ADMIN
     @GetMapping
     public ResponseEntity<Page<ClassReportResponseDTO>> searchReports(
             @RequestParam(required = false) Long centerId,
@@ -73,6 +68,74 @@ public class ClassReportController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "reportDate") String sortBy,
             @RequestParam(defaultValue = "desc") String direction) {
+
+        Pageable pageable =
+                buildPageable(page, size, sortBy, direction);
+
+        Page<ClassReportResponseDTO> reports =
+                classReportService.searchReports(
+                        centerId,
+                        startDate,
+                        endDate,
+                        pageable);
+
+        return ResponseEntity.ok(reports);
+    }
+
+    // View own class reports - TEACHER
+    @GetMapping("/my-reports")
+    public ResponseEntity<Page<ClassReportResponseDTO>> getMyReports(
+            @RequestParam(required = false) Long centerId,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate startDate,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate endDate,
+
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "reportDate") String sortBy,
+            @RequestParam(defaultValue = "desc") String direction,
+
+            Authentication authentication) {
+
+        Long authenticatedTeacherId =
+                getAuthenticatedUserId(authentication);
+
+        Pageable pageable =
+                buildPageable(page, size, sortBy, direction);
+
+        Page<ClassReportResponseDTO> reports =
+                classReportService.searchTeacherReports(
+                        authenticatedTeacherId,
+                        centerId,
+                        startDate,
+                        endDate,
+                        pageable);
+
+        return ResponseEntity.ok(reports);
+    }
+
+    // Reusable authentication helper
+    private Long getAuthenticatedUserId(
+            Authentication authentication) {
+
+        return userRepository
+                .findByEmailIgnoreCase(authentication.getName())
+                .orElseThrow(() -> new UsernameNotFoundException(
+                        "Authenticated user not found"))
+                .getId();
+    }
+
+    // Reusable pagination and sorting helper
+    private Pageable buildPageable(
+            int page,
+            int size,
+            String sortBy,
+            String direction) {
 
         if (page < 0) {
             throw new IllegalArgumentException(
@@ -93,23 +156,18 @@ public class ClassReportController {
         Sort.Direction sortDirection;
 
         try {
-            sortDirection =
-                    Sort.Direction.fromString(direction);
+            sortDirection = Sort.Direction.fromString(direction);
         } catch (IllegalArgumentException exception) {
             throw new IllegalArgumentException(
                     "Direction must be 'asc' or 'desc'");
         }
 
-        Pageable pageable = PageRequest.of(
-                page,
-                size,
-                Sort.by(sortDirection, sortBy).and(
-                        Sort.by(sortDirection, "id")));
+        Sort sort = Sort.by(sortDirection, sortBy);
 
-        Page<ClassReportResponseDTO> reports =
-                classReportService.searchReports(
-                        centerId, startDate, endDate, pageable);
+        if (!"id".equals(sortBy)) {
+            sort = sort.and(Sort.by(sortDirection, "id"));
+        }
 
-        return ResponseEntity.ok(reports);
+        return PageRequest.of(page, size, sort);
     }
 }

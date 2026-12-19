@@ -48,4 +48,29 @@ public interface ClassReportRepository
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate,
             Pageable pageable);
+    
+    @Query(
+    	    value = """
+    	        SELECT r FROM ClassReport r
+    	        JOIN FETCH r.teacher
+    	        JOIN FETCH r.center
+    	        WHERE r.teacher.id = :teacherId
+    	          AND (:centerId IS NULL OR r.center.id = :centerId)
+    	          AND (:startDate IS NULL OR r.reportDate >= :startDate)
+    	          AND (:endDate IS NULL OR r.reportDate <= :endDate)
+    	        """,
+    	    countQuery = """
+    	        SELECT COUNT(r) FROM ClassReport r
+    	        WHERE r.teacher.id = :teacherId
+    	          AND (:centerId IS NULL OR r.center.id = :centerId)
+    	          AND (:startDate IS NULL OR r.reportDate >= :startDate)
+    	          AND (:endDate IS NULL OR r.reportDate <= :endDate)
+    	        """
+    	)
+    	Page<ClassReport> searchTeacherReports(
+    	        @Param("teacherId") Long teacherId,
+    	        @Param("centerId") Long centerId,
+    	        @Param("startDate") LocalDate startDate,
+    	        @Param("endDate") LocalDate endDate,
+    	        Pageable pageable);
 }
