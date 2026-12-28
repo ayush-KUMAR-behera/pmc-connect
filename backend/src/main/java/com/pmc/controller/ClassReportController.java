@@ -25,7 +25,10 @@ import com.pmc.service.ClassReportService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 
+import com.pmc.dto.ClassReportUpdateRequestDTO;
 @RestController
 @RequestMapping("/api/v1/class-reports")
 @RequiredArgsConstructor
@@ -169,5 +172,23 @@ public class ClassReportController {
         }
 
         return PageRequest.of(page, size, sort);
+    }
+ // Update own class report - TEACHER
+    @PatchMapping("/{reportId}")
+    public ResponseEntity<ClassReportResponseDTO> updateReport(
+            @PathVariable Long reportId,
+            @Valid @RequestBody ClassReportUpdateRequestDTO request,
+            Authentication authentication) {
+
+        Long authenticatedTeacherId =
+                getAuthenticatedUserId(authentication);
+
+        ClassReportResponseDTO updatedReport =
+                classReportService.updateReport(
+                        reportId,
+                        request,
+                        authenticatedTeacherId);
+
+        return ResponseEntity.ok(updatedReport);
     }
 }

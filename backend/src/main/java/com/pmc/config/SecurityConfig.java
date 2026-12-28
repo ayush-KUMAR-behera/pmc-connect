@@ -57,6 +57,11 @@ public class SecurityConfig {
         HttpMethod.GET,
         "/api/v1/class-reports"
     ).hasRole("ADMIN")
+ // Only teachers can update class reports
+    .requestMatchers(
+            HttpMethod.PATCH,
+            "/api/v1/class-reports/*"
+    ).hasRole("TEACHER")
     // All other endpoints require authentication
     .anyRequest().authenticated()
 )

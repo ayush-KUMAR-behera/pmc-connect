@@ -24,7 +24,13 @@ import com.pmc.repository.UserRepository;
 import com.pmc.service.ClassReportService;
 
 import lombok.RequiredArgsConstructor;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.Objects;
 
+import org.springframework.beans.factory.annotation.Value;
+
+import com.pmc.dto.ClassReportUpdateRequestDTO;
 @Service
 @RequiredArgsConstructor
 public class ClassReportServiceImpl implements ClassReportService {
@@ -33,6 +39,8 @@ public class ClassReportServiceImpl implements ClassReportService {
     private final CenterRepository centerRepository;
     private final UserRepository userRepository;
     private final TeacherAssignmentRepository teacherAssignmentRepository;
+    @Value("${pmc.class-report.edit-window-minutes:30}")
+    private long editWindowMinutes;
 
     @Override
     @Transactional
@@ -158,6 +166,164 @@ public class ClassReportServiceImpl implements ClassReportService {
             throw new IllegalArgumentException(
                     "Centre ID must be a positive number");
         }
+    }
+    
+    @Override
+    @Transactional
+    public ClassReportResponseDTO updateReport(
+            Long reportId,
+            ClassReportUpdateRequestDTO request,
+            Long authenticatedTeacherId) {
+
+        // 1. Validate report ID
+        if (reportId == null || reportId <= 0) {
+            throw new IllegalArgumentException(
+                    "Report ID must be a positive number");
+        }
+
+        // 2. Verify authenticated teacher
+        User teacher = userRepository
+                .findById(authenticatedTeacherId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Teacher not found"));
+
+        if (teacher.getRole() != Role.TEACHER
+                || teacher.getStatus() != UserStatus.APPROVED) {
+
+            throw new AccessDeniedException(
+                    "Only approved teachers can update class reports");
+        }
+
+        // 3. Find existing report
+        ClassReport report = classReportRepository
+                .findById(reportId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Class report not found with ID: " + reportId));
+
+        // 4. Verify report ownership
+        if (!Objects.equals(
+                report.getTeacher().getId(),
+                authenticatedTeacherId)) {
+
+            throw new AccessDeniedException(
+                    "You can only update your own class reports");
+        }
+
+        // 5. Verify centre is active
+        if (!report.getCenter().isActive()) {
+            throw new AccessDeniedException(
+                    "The centre is inactive");
+        }
+
+        // 6. Verify teacher assignment
+        boolean assigned = teacherAssignmentRepository
+                .existsByTeacherIdAndCenterIdAndActiveTrue(
+                        authenticatedTeacherId,
+                        report.getCenter().getId());
+
+        if (!assigned) {
+            throw new AccessDeniedException(
+                    "You are no longer assigned to this centre");
+        }
+
+        // 7. Validate editing configuration
+        if (editWindowMinutes <= 0) {
+            throw new IllegalStateException(
+                    "Invalid class report editing configuration");
+        }
+
+        // 8. Check editing deadline
+        LocalDateTime editDeadline = report.getCreatedAt()
+                .plusMinutes(editWindowMinutes);
+
+        if (!LocalDateTime.now().isBefore(editDeadline)) {
+
+            throw new AccessDeniedException(
+                    "Report editing window has expired");
+        }
+
+        // 9. Reject empty update requests
+        if (request.getClassName() == null
+                && request.getSubject() == null
+                && request.getStartTime() == null
+                && request.getEndTime() == null
+                && request.getTotalStudents() == null
+                && request.getPresentStudents() == null
+                && request.getTopicsCovered() == null) {
+
+            throw new IllegalArgumentException(
+                    "At least one field must be provided for update");
+        }
+
+        // 10. Merge attendance values
+        int totalStudents =
+                request.getTotalStudents() != null
+                        ? request.getTotalStudents()
+                        : report.getTotalStudents();
+
+        int presentStudents =
+                request.getPresentStudents() != null
+                        ? request.getPresentStudents()
+                        : report.getPresentStudents();
+
+        // 11. Validate merged attendance values
+        if (totalStudents < 1) {
+            throw new IllegalArgumentException(
+                    "Total students must be at least 1");
+        }
+
+        if (presentStudents < 0) {
+            throw new IllegalArgumentException(
+                    "Present students cannot be negative");
+        }
+
+        if (presentStudents > totalStudents) {
+            throw new IllegalArgumentException(
+                    "Present students cannot exceed total students");
+        }
+
+        // 12. Merge class timings
+        LocalTime startTime =
+                request.getStartTime() != null
+                        ? request.getStartTime()
+                        : report.getStartTime();
+
+        LocalTime endTime =
+                request.getEndTime() != null
+                        ? request.getEndTime()
+                        : report.getEndTime();
+
+        // 13. Validate merged timings
+        if (!endTime.isAfter(startTime)) {
+            throw new IllegalArgumentException(
+                    "End time must be after start time");
+        }
+
+        // 14. Apply partial updates
+        if (request.getClassName() != null) {
+            report.setClassName(request.getClassName().trim());
+        }
+
+        if (request.getSubject() != null) {
+            report.setSubject(request.getSubject().trim());
+        }
+
+        if (request.getTopicsCovered() != null) {
+            report.setTopicsCovered(
+                    request.getTopicsCovered().trim());
+        }
+
+        report.setStartTime(startTime);
+        report.setEndTime(endTime);
+        report.setTotalStudents(totalStudents);
+        report.setPresentStudents(presentStudents);
+
+        // 15. Save and flush changes
+        ClassReport updatedReport =
+                classReportRepository.saveAndFlush(report);
+
+        // 16. Return updated response
+        return toResponseDTO(updatedReport);
     }
     
     private ClassReportResponseDTO toResponseDTO(ClassReport report) {

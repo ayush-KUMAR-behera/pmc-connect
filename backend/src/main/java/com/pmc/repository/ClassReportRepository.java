@@ -73,4 +73,6 @@ public interface ClassReportRepository
     	        @Param("startDate") LocalDate startDate,
     	        @Param("endDate") LocalDate endDate,
     	        Pageable pageable);
+    
+    
 }
