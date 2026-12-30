@@ -12,7 +12,10 @@ import com.pmc.service.AdminService;
 import com.pmc.exception.ResourceNotFoundException;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
+import com.pmc.dto.TeacherResponseDTO;
 @Service
 @RequiredArgsConstructor
 public class AdminServiceImpl implements AdminService {
@@ -65,5 +68,105 @@ public class AdminServiceImpl implements AdminService {
         userRepository.save(teacher);
 
         return "Teacher rejected successfully";
+    }
+    @Override
+    @Transactional(readOnly = true)
+    public Page<TeacherResponseDTO> searchTeachers(
+            UserStatus status,
+            String search,
+            Pageable pageable) {
+
+        if (search != null) {
+            search = search.trim();
+
+            if (search.isEmpty()) {
+                search = null;
+            } else if (search.length() > 150) {
+                throw new IllegalArgumentException(
+                        "Search cannot exceed 150 characters");
+            }
+        }
+
+        return userRepository
+                .searchTeachers(
+                        Role.TEACHER,
+                        status,
+                        search,
+                        pageable)
+                .map(this::toTeacherResponseDTO);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TeacherResponseDTO getTeacherById(Long teacherId) {
+
+        User teacher = findTeacher(teacherId);
+
+        return toTeacherResponseDTO(teacher);
+    }
+
+    @Override
+    @Transactional
+    public TeacherResponseDTO deactivateTeacher(Long teacherId) {
+
+        User teacher = findTeacher(teacherId);
+
+        if (teacher.getStatus() != UserStatus.APPROVED) {
+            throw new IllegalArgumentException(
+                    "Only approved teachers can be deactivated");
+        }
+
+        teacher.setStatus(UserStatus.INACTIVE);
+
+        User updatedTeacher =
+                userRepository.saveAndFlush(teacher);
+
+        return toTeacherResponseDTO(updatedTeacher);
+    }
+
+    @Override
+    @Transactional
+    public TeacherResponseDTO reactivateTeacher(Long teacherId) {
+
+        User teacher = findTeacher(teacherId);
+
+        if (teacher.getStatus() != UserStatus.INACTIVE) {
+            throw new IllegalArgumentException(
+                    "Only inactive teachers can be reactivated");
+        }
+
+        teacher.setStatus(UserStatus.APPROVED);
+
+        User updatedTeacher =
+                userRepository.saveAndFlush(teacher);
+
+        return toTeacherResponseDTO(updatedTeacher);
+    }
+
+    private User findTeacher(Long teacherId) {
+
+        if (teacherId == null || teacherId <= 0) {
+            throw new IllegalArgumentException(
+                    "Teacher ID must be a positive number");
+        }
+
+        return userRepository
+                .findByIdAndRole(teacherId, Role.TEACHER)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Teacher not found with ID: "
+                                + teacherId));
+    }
+
+    private TeacherResponseDTO toTeacherResponseDTO(User teacher) {
+
+        return new TeacherResponseDTO(
+                teacher.getId(),
+                teacher.getFullName(),
+                teacher.getEmail(),
+                teacher.getStatus(),
+                teacher.getCreatedAt(),
+                teacher.getUpdatedAt()
+        );
     }
 }

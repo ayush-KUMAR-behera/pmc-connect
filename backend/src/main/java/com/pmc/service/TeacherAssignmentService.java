@@ -7,4 +7,5 @@ public interface TeacherAssignmentService {
 
     String assignTeacherToCenter(TeacherAssignmentRequestDTO request);
     List<TeacherAssignmentResponseDTO> getAllAssignments();
+    String deactivateAssignment(Long assignmentId);
 }

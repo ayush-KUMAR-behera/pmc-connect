@@ -18,7 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 import tools.jackson.databind.ObjectMapper;
-
+import org.springframework.security.config.http.SessionCreationPolicy;
 
 @Configuration
 @EnableWebSecurity
@@ -29,9 +29,12 @@ public class SecurityConfig {
             HttpSecurity http,
             ObjectMapper objectMapper) throws Exception {
 
-        http
-            .csrf(AbstractHttpConfigurer::disable)
+    	http
+        .csrf(AbstractHttpConfigurer::disable)
 
+        .sessionManagement(session -> session
+            .sessionCreationPolicy(
+                SessionCreationPolicy.STATELESS))
 
 .authorizeHttpRequests(auth -> auth
     // Anyone can register

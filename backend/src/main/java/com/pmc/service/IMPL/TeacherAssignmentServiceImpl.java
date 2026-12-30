@@ -90,4 +90,33 @@ public class TeacherAssignmentServiceImpl implements TeacherAssignmentService {
                 ))
                 .toList();
     }
+    
+    @Override
+    @Transactional
+    public String deactivateAssignment(Long assignmentId) {
+
+        if (assignmentId == null || assignmentId <= 0) {
+            throw new IllegalArgumentException(
+                    "Assignment ID must be a positive number");
+        }
+
+        TeacherAssignment assignment =
+                teacherAssignmentRepository
+                        .findById(assignmentId)
+                        .orElseThrow(() ->
+                                new ResourceNotFoundException(
+                                        "Assignment not found with ID: "
+                                        + assignmentId));
+
+        if (!assignment.isActive()) {
+            throw new IllegalArgumentException(
+                    "Assignment is already inactive");
+        }
+
+        assignment.setActive(false);
+
+        teacherAssignmentRepository.save(assignment);
+
+        return "Teacher assignment deactivated successfully";
+    }
 }
