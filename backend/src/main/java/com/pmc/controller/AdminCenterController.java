@@ -85,7 +85,7 @@ public class AdminCenterController {
     }
 
     // 5. Activate centre
-    @PatchMapping("/{id}/activate")
+    @PatchMapping("/{id}/reactivate")
     public ResponseEntity<CenterResponseDTO> activateCenter(
             @PathVariable Long id) {
 

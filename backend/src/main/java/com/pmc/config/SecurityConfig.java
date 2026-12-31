@@ -65,9 +65,13 @@ public class SecurityConfig {
             HttpMethod.PATCH,
             "/api/v1/class-reports/*"
     ).hasRole("TEACHER")
+ // Teacher personal workspace
+    .requestMatchers("/api/v1/teachers/**")
+    .hasRole("TEACHER")
     // All other endpoints require authentication
     .anyRequest().authenticated()
 )
+
 
 
           .httpBasic(Customizer.withDefaults())
