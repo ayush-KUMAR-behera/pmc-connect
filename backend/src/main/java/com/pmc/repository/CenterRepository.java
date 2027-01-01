@@ -22,4 +22,6 @@ public interface CenterRepository
     Page<Center> findByActive(
             boolean active,
             Pageable pageable);
+    
+    long countByActiveTrue();
 }

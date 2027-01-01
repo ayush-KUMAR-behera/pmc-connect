@@ -11,7 +11,10 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 
 import com.pmc.entity.ClassReport;
-
+import com.pmc.repository.projection.AttendanceProjection;
+import com.pmc.repository.projection.GroupedAttendanceProjection;
+import com.pmc.repository.projection.AttendanceProjection;
+import com.pmc.repository.projection.GroupedAttendanceProjection;
 public interface ClassReportRepository
         extends JpaRepository<ClassReport, Long> {
 
@@ -74,5 +77,65 @@ public interface ClassReportRepository
     	        @Param("endDate") LocalDate endDate,
     	        Pageable pageable);
     
+    @Query("""
+    	    SELECT
+    	        COUNT(r) AS totalClasses,
+    	        COALESCE(SUM(r.totalStudents), 0)
+    	            AS totalStudents,
+    	        COALESCE(SUM(r.presentStudents), 0)
+    	            AS presentStudents
+    	    FROM ClassReport r
+    	    WHERE (:startDate IS NULL
+    	           OR r.reportDate >= :startDate)
+    	      AND (:endDate IS NULL
+    	           OR r.reportDate <= :endDate)
+    	    """)
+    	AttendanceProjection getAttendanceSummary(
+    	        @Param("startDate") LocalDate startDate,
+    	        @Param("endDate") LocalDate endDate);
+    
+    @Query("""
+    	    SELECT
+    	        c.id AS groupId,
+    	        c.name AS groupName,
+    	        COUNT(r) AS totalClasses,
+    	        COALESCE(SUM(r.totalStudents), 0)
+    	            AS totalStudents,
+    	        COALESCE(SUM(r.presentStudents), 0)
+    	            AS presentStudents
+    	    FROM ClassReport r
+    	    JOIN r.center c
+    	    WHERE (:startDate IS NULL
+    	           OR r.reportDate >= :startDate)
+    	      AND (:endDate IS NULL
+    	           OR r.reportDate <= :endDate)
+    	    GROUP BY c.id, c.name
+    	    ORDER BY c.name ASC, c.id ASC
+    	    """)
+    	List<GroupedAttendanceProjection> getCenterAnalytics(
+    	        @Param("startDate") LocalDate startDate,
+    	        @Param("endDate") LocalDate endDate);
+    
+    @Query("""
+    	    SELECT
+    	        t.id AS groupId,
+    	        t.fullName AS groupName,
+    	        COUNT(r) AS totalClasses,
+    	        COALESCE(SUM(r.totalStudents), 0)
+    	            AS totalStudents,
+    	        COALESCE(SUM(r.presentStudents), 0)
+    	            AS presentStudents
+    	    FROM ClassReport r
+    	    JOIN r.teacher t
+    	    WHERE (:startDate IS NULL
+    	           OR r.reportDate >= :startDate)
+    	      AND (:endDate IS NULL
+    	           OR r.reportDate <= :endDate)
+    	    GROUP BY t.id, t.fullName
+    	    ORDER BY t.fullName ASC, t.id ASC
+    	    """)
+    	List<GroupedAttendanceProjection> getTeacherAnalytics(
+    	        @Param("startDate") LocalDate startDate,
+    	        @Param("endDate") LocalDate endDate);
     
 }

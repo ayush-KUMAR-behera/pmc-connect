@@ -7,7 +7,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.pmc.entity.TeacherAssignment;
-
+import com.pmc.entity.Role;
+import com.pmc.entity.UserStatus;
+import org.springframework.data.repository.query.Param;
 public interface TeacherAssignmentRepository
         extends JpaRepository<TeacherAssignment, Long> {
 
@@ -38,4 +40,18 @@ public interface TeacherAssignmentRepository
         """)
     List<TeacherAssignment> findActiveAssignmentsWithCenters(
             @Param("teacherId") Long teacherId);
+    
+    @Query("""
+    	    SELECT COUNT(ta)
+    	    FROM TeacherAssignment ta
+    	    JOIN ta.teacher t
+    	    JOIN ta.center c
+    	    WHERE ta.active = true
+    	      AND t.role = :role
+    	      AND t.status = :status
+    	      AND c.active = true
+    	    """)
+    	long countOperationalAssignments(
+    	        @Param("role") Role role,
+    	        @Param("status") UserStatus status);
 }

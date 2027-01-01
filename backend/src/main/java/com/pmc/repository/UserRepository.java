@@ -38,4 +38,10 @@ public interface UserRepository
             @Param("status") UserStatus status,
             @Param("search") String search,
             Pageable pageable);
+    
+    long countByRole(Role role);
+
+    long countByRoleAndStatus(
+            Role role,
+            UserStatus status);
 }
