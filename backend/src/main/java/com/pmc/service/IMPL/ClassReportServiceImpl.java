@@ -1,5 +1,6 @@
 
 package com.pmc.service.IMPL;
+import com.pmc.service.support.ClassReportSupport;
 
 import java.time.LocalDate;
 
@@ -25,7 +26,7 @@ import com.pmc.service.ClassReportService;
 
 import lombok.RequiredArgsConstructor;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
+
 import java.util.Objects;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -35,6 +36,7 @@ import com.pmc.dto.ClassReportUpdateRequestDTO;
 @RequiredArgsConstructor
 public class ClassReportServiceImpl implements ClassReportService {
 
+	private final ClassReportSupport classReportSupport;
     private final ClassReportRepository classReportRepository;
     private final CenterRepository centerRepository;
     private final UserRepository userRepository;
@@ -75,15 +77,12 @@ public class ClassReportServiceImpl implements ClassReportService {
                     "You are not assigned to this centre");
         }
 
-        if (request.getPresentStudents() > request.getTotalStudents()) {
-            throw new IllegalArgumentException(
-                    "Present students cannot exceed total students");
-        }
-
-        if (!request.getEndTime().isAfter(request.getStartTime())) {
-            throw new IllegalArgumentException(
-                    "End time must be after start time");
-        }
+        classReportSupport.validateReportValues(
+                request.getTotalStudents(),
+                request.getPresentStudents(),
+                request.getStartTime(),
+                request.getEndTime()
+        );
 
         ClassReport report = new ClassReport();
         report.setTeacher(teacher);
@@ -255,104 +254,23 @@ public class ClassReportServiceImpl implements ClassReportService {
                     "At least one field must be provided for update");
         }
 
-        // 10. Merge attendance values
-        int totalStudents =
-                request.getTotalStudents() != null
-                        ? request.getTotalStudents()
-                        : report.getTotalStudents();
+       
 
-        int presentStudents =
-                request.getPresentStudents() != null
-                        ? request.getPresentStudents()
-                        : report.getPresentStudents();
+     // 10. Validate and apply partial updates
+        classReportSupport.applyUpdates(report, request);
 
-        // 11. Validate merged attendance values
-        if (totalStudents < 1) {
-            throw new IllegalArgumentException(
-                    "Total students must be at least 1");
-        }
-
-        if (presentStudents < 0) {
-            throw new IllegalArgumentException(
-                    "Present students cannot be negative");
-        }
-
-        if (presentStudents > totalStudents) {
-            throw new IllegalArgumentException(
-                    "Present students cannot exceed total students");
-        }
-
-        // 12. Merge class timings
-        LocalTime startTime =
-                request.getStartTime() != null
-                        ? request.getStartTime()
-                        : report.getStartTime();
-
-        LocalTime endTime =
-                request.getEndTime() != null
-                        ? request.getEndTime()
-                        : report.getEndTime();
-
-        // 13. Validate merged timings
-        if (!endTime.isAfter(startTime)) {
-            throw new IllegalArgumentException(
-                    "End time must be after start time");
-        }
-
-        // 14. Apply partial updates
-        if (request.getClassName() != null) {
-            report.setClassName(request.getClassName().trim());
-        }
-
-        if (request.getSubject() != null) {
-            report.setSubject(request.getSubject().trim());
-        }
-
-        if (request.getTopicsCovered() != null) {
-            report.setTopicsCovered(
-                    request.getTopicsCovered().trim());
-        }
-
-        report.setStartTime(startTime);
-        report.setEndTime(endTime);
-        report.setTotalStudents(totalStudents);
-        report.setPresentStudents(presentStudents);
-
-        // 15. Save and flush changes
+        // 11. Save and flush
         ClassReport updatedReport =
                 classReportRepository.saveAndFlush(report);
 
-        // 16. Return updated response
+        // 12. Return response
         return toResponseDTO(updatedReport);
+        
     }
-    
-    private ClassReportResponseDTO toResponseDTO(ClassReport report) {
+  
+    private ClassReportResponseDTO toResponseDTO(
+            ClassReport report) {
 
-        int totalStudents = report.getTotalStudents();
-        int presentStudents = report.getPresentStudents();
-
-        double attendancePercentage =
-                (presentStudents * 100.0) / totalStudents;
-
-        return ClassReportResponseDTO.builder()
-                .id(report.getId())
-                .centerId(report.getCenter().getId())
-                .centerName(report.getCenter().getName())
-                .teacherId(report.getTeacher().getId())
-                .teacherName(report.getTeacher().getFullName())
-                .reportDate(report.getReportDate())
-                .className(report.getClassName())
-                .subject(report.getSubject())
-                .startTime(report.getStartTime())
-                .endTime(report.getEndTime())
-                .totalStudents(totalStudents)
-                .presentStudents(presentStudents)
-                .absentStudents(totalStudents - presentStudents)
-                .attendancePercentage(
-                        Math.round(attendancePercentage * 100.0) / 100.0)
-                .topicsCovered(report.getTopicsCovered())
-                .createdAt(report.getCreatedAt())
-                .updatedAt(report.getUpdatedAt())
-                .build();
+        return classReportSupport.toResponseDTO(report);
     }
 }
